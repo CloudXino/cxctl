@@ -131,6 +131,8 @@ func (f *fakeAPI) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		lb["target_ids"] = ids
 		reply(w, 200, lb)
+	case p[0] == "clusters":
+		f.clusters(w, r, p, body)
 	case p[0] == "reserved-ips":
 		f.reservedIPs(w, r, p, body)
 	case p[0] == "backups" && len(p) == 3 && p[2] == "restore":
@@ -445,5 +447,94 @@ func (f *fakeAPI) dns(w http.ResponseWriter, r *http.Request, p []string, body m
 		reply(w, 200, view(nil))
 	default:
 		reply(w, 200, rec)
+	}
+}
+
+// clusters: create and pool changes finish on the next GET of the cluster.
+func (f *fakeAPI) clusters(w http.ResponseWriter, r *http.Request, p []string, body map[string]any) {
+	pools := func(cid string) []map[string]any {
+		out := []map[string]any{}
+		for _, np := range f.list("nodepools") {
+			if np["cluster_id"] == cid {
+				out = append(out, np)
+			}
+		}
+		return out
+	}
+	if len(p) == 1 {
+		if r.Method == "POST" {
+			cl := f.put("clusters", map[string]any{"name": body["name"], "status": "pending", "region": "dhaka-1",
+				"kubernetes_version": "1.36.5", "project_id": "p1", "tags": []any{}, "vpc_id": body["vpc_id"]})
+			count := 2
+			if c, ok := body["node_count"].(float64); ok {
+				count = int(c)
+			}
+			f.put("nodepools", map[string]any{"cluster_id": cl["id"], "name": "default", "size_slug": body["node_size"], "count": count, "status": "ready"})
+			reply(w, 201, cl)
+			return
+		}
+		out := []map[string]any{}
+		for _, cl := range f.list("clusters") {
+			short := []map[string]any{}
+			for _, np := range pools(cl["id"].(string)) {
+				short = append(short, map[string]any{"id": np["id"], "name": np["name"], "count": np["count"], "status": np["status"]})
+			}
+			view := map[string]any{"node_pools": short}
+			for k, v := range cl {
+				view[k] = v
+			}
+			out = append(out, view)
+		}
+		reply(w, 200, out)
+		return
+	}
+	cl, ok := f.store["clusters"][p[1]]
+	if !ok {
+		notFound(w)
+		return
+	}
+	switch {
+	case len(p) == 2 && r.Method == "GET":
+		switch cl["status"] {
+		case "pending", "updating":
+			cl["status"], cl["api_endpoint"] = "active", "https://k8s.example.com:6443"
+		case "deleting":
+			delete(f.store["clusters"], p[1])
+			notFound(w)
+			return
+		}
+		reply(w, 200, cl)
+	case len(p) == 2 && r.Method == "DELETE":
+		cl["status"] = "deleting"
+		reply(w, 200, map[string]any{"message": "deleting"})
+	case len(p) == 3 && p[2] == "settings":
+		for k, v := range body {
+			cl[k] = v
+		}
+		reply(w, 200, cl)
+	case len(p) == 3 && p[2] == "kubeconfig":
+		w.Write([]byte("apiVersion: v1\nkind: Config\n"))
+	case len(p) == 3 && p[2] == "nodepools" && r.Method == "GET":
+		reply(w, 200, pools(p[1]))
+	case len(p) == 3 && p[2] == "nodepools":
+		np := map[string]any{"cluster_id": p[1], "status": "provisioning", "size_slug": body["node_size"]}
+		for k, v := range body {
+			np[k] = v
+		}
+		cl["status"] = "updating"
+		reply(w, 201, f.put("nodepools", np))
+	case len(p) == 4 && r.Method == "PATCH":
+		np := f.store["nodepools"][p[3]]
+		for k, v := range body {
+			np[k] = v
+		}
+		if a, ok := body["autoscaling"].(map[string]any); ok {
+			np["auto_scaling"], np["min_count"], np["max_count"] = a["enabled"], a["min"], a["max"]
+		}
+		cl["status"] = "updating"
+		reply(w, 200, np)
+	case len(p) == 4 && r.Method == "DELETE":
+		delete(f.store["nodepools"], p[3])
+		w.WriteHeader(204)
 	}
 }
