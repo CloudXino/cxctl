@@ -598,4 +598,3 @@ func (f *fakeAPI) mrdsExtra(w http.ResponseWriter, r *http.Request, p []string, 
 		reply(w, 201, f.put("mrds", map[string]any{"name": body["name"], "status": "available", "trusted_sources": body["trusted_sources"]}))
 	}
 }
-
