@@ -163,7 +163,7 @@ func (a *app) dbCreateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "create --name NAME --size SIZE",
 		Short: "Create a managed database (billed per hour)",
-		Example: `  cxctl database create --name shop --engine mysql --version 8.4 --size db-2vcpu-4gb \
+		Example: `  cxctl database create --name shop --engine mysql --version 8.4 --size db-s-2vcpu-4gb \
     --trusted-source server:web-1 --trusted-source cluster:prod --wait
   cxctl database sizes`,
 		Args: cobra.NoArgs,
@@ -243,7 +243,7 @@ func (a *app) dbUpdateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "update DATABASE",
 		Short: "Resize a database, change its plan, read nodes, trusted sources, tags or project",
-		Example: `  cxctl database update shop --size db-4vcpu-8gb --wait
+		Example: `  cxctl database update shop --size db-s-4vcpu-8gb --wait
   cxctl database update shop --trusted-source server:web-1 --trusted-source server:web-2`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
