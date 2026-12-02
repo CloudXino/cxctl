@@ -53,6 +53,10 @@ The key's role limits what cxctl can do: a `viewer` key can only read. Servers a
 | `cxctl server vpc SERVER VPC` (or `--leave`), `cxctl server create --vpc VPC` | put a server in a VPC, move it, or take it out; `--reboot` takes the new address now |
 | `cxctl kubernetes list \| get \| create \| update \| delete \| kubeconfig` | Kubernetes (CKS) clusters; `kubeconfig --file` saves the admin kubeconfig |
 | `cxctl kubernetes nodepool list \| create \| update \| delete` | node pools: size, count, autoscaling (`--autoscale-min/max`), labels and taints |
+| `cxctl database list \| get \| create \| update \| delete \| credentials \| reset-password \| sizes` | managed databases (MySQL, PostgreSQL, Valkey); `--trusted-source server:NAME` says who may connect |
+| `cxctl database user \| schema \| backup ...` | a database's users (with passwords), databases inside it, and backups (`backup restore` makes a new database) |
+| `cxctl bucket list \| get \| create \| access \| delete \| credentials` | object storage (CS3) buckets; `credentials` shows the S3 keys, `--rotate` replaces them |
+| `cxctl registry list \| get \| create \| delete`, `cxctl registry repository list \| images \| delete` | Container Hub registries, their repositories and images |
 | `cxctl containers list \| get \| create \| delete \| retry \| credentials \| status` | container hosts (Managed Container Service): servers with Docker, Compose, Traefik and Portainer; `create --wait` waits until ready |
 | `cxctl containers deploy HOST -f docker-compose.yml [--env-file .env] [--wait]` | deploy a compose file; `--wait` follows the output and fails when the deployment fails |
 | `cxctl containers deployments \| redeploy` | the deployment history; `redeploy HOST 3` rolls back to deployment #3 |
