@@ -1,6 +1,6 @@
 # cxctl
 
-`cxctl` is the command-line tool for [CloudXino](https://cloudxino.com). Use it to manage CC2 servers, VPCs, volumes and backups, Cloud Firewalls, load balancers, reserved IPs, Kubernetes clusters, managed databases, object storage buckets, container registries and hosts, hosted DNS, SSH keys, projects and API keys. It is built on the [CloudXino Go SDK](https://github.com/cloudxino/cloudxino-go).
+`cxctl` is the command-line tool for [CloudXino](https://cloudxino.com). Use it to manage CC2 servers, VPCs, volumes and backups, Cloud Firewalls, load balancers, reserved IPs, Kubernetes clusters, managed databases, object storage buckets, container registries and hosts, hosted DNS, SSH keys, and projects. It is built on the [CloudXino Go SDK](https://github.com/cloudxino/cloudxino-go).
 
 ```console
 $ cxctl auth login
@@ -66,7 +66,6 @@ The key's role limits what cxctl can do: a `viewer` key can only read. Servers a
 | `cxctl containers plans`, `cxctl containers plan HOST PLAN` | plans with monthly prices; move a host to another plan (resizes its server) |
 | `cxctl ssh-key list \| get \| add \| rename \| delete` | saved SSH public keys |
 | `cxctl project list \| get \| create \| update \| delete \| set-default` | projects; `set-default` picks where resources made without `--project` go |
-| `cxctl api-key list \| create \| regenerate \| delete` | API keys; the secret is printed once (`-o id` prints only the secret) |
 | `cxctl account` | the team and role of the key |
 
 `cxctl COMMAND --help` shows the flags and examples for each command.

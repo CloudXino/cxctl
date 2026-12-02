@@ -1,9 +1,6 @@
 package cli
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 func TestProjectLifecycle(t *testing.T) {
 	f := newFakeAPI(t)
@@ -28,22 +25,5 @@ func TestProjectLifecycle(t *testing.T) {
 	mustRun(t, f, "project", "delete", "Testing", "--yes")
 	if _, ok := f.store["projects"][id]; ok {
 		t.Fatal("project not deleted")
-	}
-}
-
-func TestAPIKeyLifecycle(t *testing.T) {
-	f := newFakeAPI(t)
-	r := run(t, f, "", "api-key", "create", "--name", "ci", "--role", "developer", "-o", "id")
-	if r.code != 0 || !strings.HasPrefix(strings.TrimSpace(r.out), "cxk_secret") || !strings.Contains(r.err, "Save this key now") {
-		t.Fatalf("create: %+v", r)
-	}
-	contains(t, mustRun(t, f, "api-key", "list"), "ci", "developer", "cxk_new")
-	contains(t, mustRun(t, f, "api-key", "regenerate", "ci", "--yes"), "cxk_regenerated")
-	mustRun(t, f, "api-key", "delete", "ci", "--yes")
-	if len(f.list("keys")) != 0 {
-		t.Fatal("key not revoked")
-	}
-	if got := f.requests("POST /v1/api/keys"); len(got) != 2 {
-		t.Fatalf("requests: %v", got)
 	}
 }
