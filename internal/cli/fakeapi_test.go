@@ -133,6 +133,19 @@ func (f *fakeAPI) serve(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, lb)
 	case p[0] == "reserved-ips":
 		f.reservedIPs(w, r, p, body)
+	case p[0] == "backups" && len(p) == 3 && p[2] == "restore":
+		b := f.store["backups"][p[1]]
+		f.store["mc2"][b["resource_id"].(string)]["status"] = "restoring"
+		f.polls[b["resource_id"].(string)] = 0
+		reply(w, 200, map[string]any{"message": "Restore started", "status": "restoring"})
+	case p[0] == "mpvc" && len(p) == 3:
+		v := f.store["mpvc"][p[1]]
+		if p[2] == "attach" {
+			v["status"], v["mc2_instance_id"] = "bound", body["resource_id"]
+		} else {
+			v["status"], v["mc2_instance_id"] = "available", nil
+		}
+		reply(w, 200, map[string]any{"message": "started"})
 	case p[0] == "container-hosts":
 		f.containerHosts(w, r, p, body)
 	default:
@@ -210,6 +223,11 @@ func (f *fakeAPI) crud(w http.ResponseWriter, r *http.Request, kind string, rest
 				obj["fingerprint"] = "SHA256:" + strings.Fields(body["public_key"].(string))[1][:6]
 			case "firewalls":
 				obj["status"], obj["server_count"] = "active", 0
+			case "mpvc":
+				obj["status"] = "available"
+				if obj["mc2_instance_id"] != nil {
+					obj["status"] = "bound"
+				}
 			case "vpcs":
 				obj["status"], obj["member_count"], obj["firewall_allow"] = "active", 0, true
 				if obj["region"] == nil {
@@ -305,6 +323,19 @@ func (f *fakeAPI) servers(w http.ResponseWriter, r *http.Request, p []string, bo
 				f.store["vpcs"][id]["member_count"] = f.store["vpcs"][id]["member_count"].(int) + 1
 			}
 			reply(w, 202, map[string]any{"to": body["vpc_id"], "error": nil, "reboot_needed": false, "pending": true})
+		case "rebuild":
+			s["status"], s["image"] = "rebuilding", body["image"]
+			f.polls[p[1]] = 0
+			reply(w, 200, map[string]any{"message": "Rebuild started", "status": "rebuilding"})
+		case "snapshot":
+			reply(w, 200, f.put("backups", map[string]any{"name": body["name"], "type": "mc2", "kind": "manual",
+				"resource_id": p[1], "resource_name": s["name"], "status": "completed", "restorable": true, "size_bytes": 2 << 30}))
+		case "backup-policy":
+			s["backup_policy"] = body
+			reply(w, 200, map[string]any{"daily": body["daily"], "keep_days": 7, "hour_utc": 20, "max_keep_days": 30})
+		case "login-method":
+			s["login_method"] = body["login_method"]
+			reply(w, 200, map[string]any{"message": "ok"})
 		case "resize":
 			s["status"], s["size"] = "resizing", body["size"]
 			f.polls[p[1]] = 0
@@ -317,7 +348,7 @@ func (f *fakeAPI) servers(w http.ResponseWriter, r *http.Request, p []string, bo
 		f.polls[p[1]]++
 		if f.polls[p[1]] >= 2 {
 			switch s["status"] {
-			case "creating", "resizing":
+			case "creating", "resizing", "rebuilding", "restoring":
 				s["status"], s["ip_address"], s["progress"] = "running", "203.0.113.20", nil
 			case "deleting":
 				delete(f.store["mc2"], p[1])

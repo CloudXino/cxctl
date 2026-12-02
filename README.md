@@ -38,6 +38,10 @@ The key's role limits what cxctl can do: a `viewer` key can only read. Servers a
 | --- | --- |
 | `cxctl server list \| get \| create \| update \| delete` | CC2 servers |
 | `cxctl server start \| stop \| reboot \| resize` | power and size; add `--wait` to wait until done |
+| `cxctl server rebuild SERVER --image IMAGE` | wipe the disk and install an image fresh (keeps IP, size, backups, firewalls, volumes) |
+| `cxctl server snapshot \| backup-policy \| login-method` | take a backup now; daily backups on or off (`--daily`, `--keep-days`); root login by `key` or `password` |
+| `cxctl backup list \| get \| restore \| delete` | server backups and snapshots; `restore` writes one back over its server |
+| `cxctl volume list \| get \| create \| attach \| detach \| delete` | block storage volumes; `create --server` makes one attached |
 | `cxctl server sizes \| regions \| images` | what `server create` accepts, with monthly prices |
 | `cxctl server private-key` | the key the platform made for a server created without `--ssh-key` |
 | `cxctl firewall list \| get \| create \| update \| delete` | Cloud Firewalls |

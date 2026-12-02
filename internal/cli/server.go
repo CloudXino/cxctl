@@ -24,7 +24,8 @@ func (a *app) serverCmd() *cobra.Command {
 		a.serverActionCmd("start", "Power a server on", (*cloudxino.ServersService).PowerOn),
 		a.serverActionCmd("stop", "Power a server off", (*cloudxino.ServersService).PowerOff),
 		a.serverActionCmd("reboot", "Reboot a server", (*cloudxino.ServersService).Reboot),
-		a.serverResizeCmd(), a.serverVPCCmd(), a.serverPrivateKeyCmd(),
+		a.serverResizeCmd(), a.serverRebuildCmd(), a.serverSnapshotCmd(), a.serverBackupPolicyCmd(),
+		a.serverLoginMethodCmd(), a.serverVPCCmd(), a.serverPrivateKeyCmd(),
 		a.serverSizesCmd(), a.serverRegionsCmd(), a.serverImagesCmd(),
 	)
 	return cmd
