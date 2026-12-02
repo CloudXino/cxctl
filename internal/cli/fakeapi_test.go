@@ -210,6 +210,14 @@ func (f *fakeAPI) crud(w http.ResponseWriter, r *http.Request, kind string, rest
 				obj["fingerprint"] = "SHA256:" + strings.Fields(body["public_key"].(string))[1][:6]
 			case "firewalls":
 				obj["status"], obj["server_count"] = "active", 0
+			case "vpcs":
+				obj["status"], obj["member_count"], obj["firewall_allow"] = "active", 0, true
+				if obj["region"] == nil {
+					obj["region"] = "dhaka-1"
+				}
+				if obj["ip_range"] == nil {
+					obj["ip_range"] = "10.10.0.0/20"
+				}
 			case "load-balancers":
 				obj["status"], obj["ip_address"], obj["region"] = "creating", "203.0.113.50", "dhaka-1"
 				if obj["target_ids"] == nil {
@@ -288,6 +296,15 @@ func (f *fakeAPI) servers(w http.ResponseWriter, r *http.Request, p []string, bo
 		case "power-on", "reboot":
 			s["status"] = "running"
 			reply(w, 200, map[string]any{"message": "OK", "status": "starting"})
+		case "vpc":
+			if old, _ := s["vpc_id"].(string); old != "" {
+				f.store["vpcs"][old]["member_count"] = f.store["vpcs"][old]["member_count"].(int) - 1
+			}
+			s["vpc_id"] = body["vpc_id"]
+			if id, _ := body["vpc_id"].(string); id != "" {
+				f.store["vpcs"][id]["member_count"] = f.store["vpcs"][id]["member_count"].(int) + 1
+			}
+			reply(w, 202, map[string]any{"to": body["vpc_id"], "error": nil, "reboot_needed": false, "pending": true})
 		case "resize":
 			s["status"], s["size"] = "resizing", body["size"]
 			f.polls[p[1]] = 0
