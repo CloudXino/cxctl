@@ -133,6 +133,14 @@ func (f *fakeAPI) serve(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, lb)
 	case p[0] == "clusters":
 		f.clusters(w, r, p, body)
+	case p[0] == "projects" && len(p) == 3 && p[2] == "set-default":
+		for _, o := range f.store["projects"] {
+			o["is_default"] = false
+		}
+		f.store["projects"][p[1]]["is_default"] = true
+		reply(w, 200, f.store["projects"][p[1]])
+	case p[0] == "api" && len(p) >= 2 && p[1] == "keys":
+		f.apiKeys(w, r, p[2:], body)
 	case p[0] == "mrds" && len(p) >= 3:
 		f.mrdsExtra(w, r, p, body)
 	case p[0] == "mrds" && len(p) == 2 && r.Method == "GET" && f.store["mrds"][p[1]]["status"] == "creating":
@@ -590,5 +598,24 @@ func (f *fakeAPI) mrdsExtra(w http.ResponseWriter, r *http.Request, p []string, 
 		reply(w, 202, map[string]any{"id": "bk2", "name": body["name"], "status": "creating"})
 	default: // /mrds/backups/{id}/restore
 		reply(w, 201, f.put("mrds", map[string]any{"name": body["name"], "status": "available", "trusted_sources": body["trusted_sources"]}))
+	}
+}
+
+func (f *fakeAPI) apiKeys(w http.ResponseWriter, r *http.Request, p []string, body map[string]any) {
+	switch {
+	case len(p) == 0 && r.Method == "GET":
+		reply(w, 200, f.list("keys"))
+	case len(p) == 0:
+		f.seq++
+		k := f.put("keys", map[string]any{"name": body["name"], "role": body["role"], "key_prefix": "cxk_new", "mine": true})
+		reply(w, 201, map[string]any{"id": k["id"], "name": k["name"], "role": k["role"], "key": fmt.Sprintf("cxk_secret%d", f.seq)})
+	case len(p) == 2 && p[1] == "regenerate":
+		k := f.store["keys"][p[0]]
+		reply(w, 200, map[string]any{"id": k["id"], "name": k["name"], "role": k["role"], "key": "cxk_regenerated"})
+	case r.Method == "DELETE":
+		delete(f.store["keys"], p[0])
+		reply(w, 200, map[string]any{"message": "API key deleted"})
+	default:
+		notFound(w)
 	}
 }

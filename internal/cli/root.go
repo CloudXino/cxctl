@@ -102,6 +102,7 @@ or set CLOUDXINO_TOKEN. Most commands take -o json for scripts.`,
 		a.containersCmd(),
 		a.sshKeyCmd(),
 		a.projectCmd(),
+		a.apiKeyCmd(),
 	)
 	return root
 }
