@@ -1,6 +1,6 @@
 # cxctl
 
-`cxctl` is the command-line tool for [CloudXino](https://cloudxino.com). Use it to manage CC2 servers, Cloud Firewalls, load balancers, reserved IPs, container hosts, hosted DNS and SSH keys. It is built on the [CloudXino Go SDK](https://github.com/cloudxino/cloudxino-go).
+`cxctl` is the command-line tool for [CloudXino](https://cloudxino.com). Use it to manage CC2 servers, VPCs, volumes and backups, Cloud Firewalls, load balancers, reserved IPs, Kubernetes clusters, managed databases, object storage buckets, container registries and hosts, hosted DNS, SSH keys, and projects. It is built on the [CloudXino Go SDK](https://github.com/cloudxino/cloudxino-go).
 
 ```console
 $ cxctl auth login
@@ -38,6 +38,10 @@ The key's role limits what cxctl can do: a `viewer` key can only read. Servers a
 | --- | --- |
 | `cxctl server list \| get \| create \| update \| delete` | CC2 servers |
 | `cxctl server start \| stop \| reboot \| resize` | power and size; add `--wait` to wait until done |
+| `cxctl server rebuild SERVER --image IMAGE` | wipe the disk and install an image fresh (keeps IP, size, backups, firewalls, volumes) |
+| `cxctl server snapshot \| backup-policy \| login-method` | take a backup now; daily backups on or off (`--daily`, `--keep-days`); root login by `key` or `password` |
+| `cxctl backup list \| get \| restore \| delete` | server backups and snapshots; `restore` writes one back over its server |
+| `cxctl volume list \| get \| create \| attach \| detach \| delete` | block storage volumes; `create --server` makes one attached |
 | `cxctl server sizes \| regions \| images` | what `server create` accepts, with monthly prices |
 | `cxctl server private-key` | the key the platform made for a server created without `--ssh-key` |
 | `cxctl firewall list \| get \| create \| update \| delete` | Cloud Firewalls |
@@ -45,6 +49,14 @@ The key's role limits what cxctl can do: a `viewer` key can only read. Servers a
 | `cxctl dns zone list \| get \| create \| delete \| export \| import` | hosted DNS zones (BIND files for export and import) |
 | `cxctl dns record list \| create \| update \| delete` | records in a zone |
 | `cxctl reserved-ip list \| get \| create \| assign \| unassign \| delete` | reserved IPs: public IPv4 addresses the team keeps and points at a server, a load balancer (`--load-balancer`) or a Kubernetes LoadBalancer Service (`--cks-load-balancer`); `assign` also moves one |
+| `cxctl vpc list \| get \| create \| update \| delete` | VPCs: free private networks for servers in one region; `get` lists members and their private addresses |
+| `cxctl server vpc SERVER VPC` (or `--leave`), `cxctl server create --vpc VPC` | put a server in a VPC, move it, or take it out; `--reboot` takes the new address now |
+| `cxctl kubernetes list \| get \| create \| update \| delete \| kubeconfig` | Kubernetes (CKS) clusters; `kubeconfig --file` saves the admin kubeconfig |
+| `cxctl kubernetes nodepool list \| create \| update \| delete` | node pools: size, count, autoscaling (`--autoscale-min/max`), labels and taints |
+| `cxctl database list \| get \| create \| update \| delete \| credentials \| reset-password \| sizes` | managed databases (MySQL, PostgreSQL, Valkey); `--trusted-source server:NAME` says who may connect |
+| `cxctl database user \| schema \| backup ...` | a database's users (with passwords), databases inside it, and backups (`backup restore` makes a new database) |
+| `cxctl bucket list \| get \| create \| access \| delete \| credentials` | object storage (CS3) buckets; `credentials` shows the S3 keys, `--rotate` replaces them |
+| `cxctl registry list \| get \| create \| delete`, `cxctl registry repository list \| images \| delete` | Container Hub registries, their repositories and images |
 | `cxctl containers list \| get \| create \| delete \| retry \| credentials \| status` | container hosts (Managed Container Service): servers with Docker, Compose, Traefik and Portainer; `create --wait` waits until ready |
 | `cxctl containers deploy HOST -f docker-compose.yml [--env-file .env] [--wait]` | deploy a compose file; `--wait` follows the output and fails when the deployment fails |
 | `cxctl containers deployments \| redeploy` | the deployment history; `redeploy HOST 3` rolls back to deployment #3 |
@@ -53,7 +65,8 @@ The key's role limits what cxctl can do: a `viewer` key can only read. Servers a
 | `cxctl containers logs \| restart \| stop \| start HOST CONTAINER` | a container's log and power; CONTAINER is its name or its compose service |
 | `cxctl containers plans`, `cxctl containers plan HOST PLAN` | plans with monthly prices; move a host to another plan (resizes its server) |
 | `cxctl ssh-key list \| get \| add \| rename \| delete` | saved SSH public keys |
-| `cxctl project list \| get`, `cxctl account` | projects; the team and role of the key |
+| `cxctl project list \| get \| create \| update \| delete \| set-default` | projects; `set-default` picks where resources made without `--project` go |
+| `cxctl account` | the team and role of the key |
 
 `cxctl COMMAND --help` shows the flags and examples for each command.
 

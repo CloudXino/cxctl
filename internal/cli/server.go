@@ -24,7 +24,8 @@ func (a *app) serverCmd() *cobra.Command {
 		a.serverActionCmd("start", "Power a server on", (*cloudxino.ServersService).PowerOn),
 		a.serverActionCmd("stop", "Power a server off", (*cloudxino.ServersService).PowerOff),
 		a.serverActionCmd("reboot", "Reboot a server", (*cloudxino.ServersService).Reboot),
-		a.serverResizeCmd(), a.serverPrivateKeyCmd(),
+		a.serverResizeCmd(), a.serverRebuildCmd(), a.serverSnapshotCmd(), a.serverBackupPolicyCmd(),
+		a.serverLoginMethodCmd(), a.serverVPCCmd(), a.serverPrivateKeyCmd(),
 		a.serverSizesCmd(), a.serverRegionsCmd(), a.serverImagesCmd(),
 	)
 	return cmd
@@ -66,6 +67,7 @@ func (a *app) printServer(v *cloudxino.Server) error {
 		{"CPU / memory / disk", fmt.Sprintf("%s vCPU / %s MB / %s GB", orDash(n(v.Cpu)), orDash(n(v.Memory)), orDash(n(v.Disk)))},
 		{"Region", s(v.Region)}, {"Project", s(v.ProjectId)},
 		{"IP", orDash(s(v.IpAddress)) + " (" + orDash(s(v.IpType)) + ")"}, {"Private IP", orDash(s(v.PrivateIp))},
+		{"VPC", orDash(s(v.VpcId))}, {"VPC IP", orDash(s(v.VpcIp))},
 		{"Login", s(v.LoginMethod)}, {"SSH keys", orDash(join(v.SshKeyIds))}, {"Tags", orDash(join(v.Tags))},
 		{"Created", s(v.CreatedAt)},
 	}, v)
@@ -121,6 +123,7 @@ func (a *app) serverCreateCmd() *cobra.Command {
 	var (
 		req                         cloudxino.CreateMC2Request
 		region, project, ipType     string
+		vpc                         string
 		loginMethod, idempotencyKey string
 		sshKeys, tags               []string
 		passwordStdin, wait         bool
@@ -175,6 +178,16 @@ func (a *app) serverCreateCmd() *cobra.Command {
 			if len(tags) > 0 {
 				req.Tags = &tags
 			}
+			if vpc != "" {
+				nw, err := a.findVPC(ctx, vpc)
+				if err != nil {
+					return err
+				}
+				req.VpcId = &nw.Id
+				if req.Region == nil {
+					req.Region = &nw.Region // the server must be in the VPC's region
+				}
+			}
 			v, err := c.Servers.Create(ctx, req, idempotencyKey)
 			if err != nil {
 				return err
@@ -195,6 +208,7 @@ func (a *app) serverCreateCmd() *cobra.Command {
 	f.StringVar(&region, "region", "", "region ID (default: the default region; see: cxctl server regions)")
 	f.StringVar(&project, "project", "", "project ID or name (default: the team's default project)")
 	f.StringSliceVar(&sshKeys, "ssh-key", nil, "saved SSH key (ID, name or fingerprint) to put on the server; repeatable")
+	f.StringVar(&vpc, "vpc", "", "VPC (ID or name) to put the server in (default region: the VPC's)")
 	f.StringSliceVar(&tags, "tag", nil, "tag; repeatable (Cloud Firewalls can apply by tag)")
 	f.StringVar(&ipType, "ip-type", "", "public (own IPv4) or nat (shared IP with a port range)")
 	f.StringVar(&loginMethod, "login-method", "", "key or password")

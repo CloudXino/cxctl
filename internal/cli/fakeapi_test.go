@@ -131,8 +131,44 @@ func (f *fakeAPI) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		lb["target_ids"] = ids
 		reply(w, 200, lb)
+	case p[0] == "clusters":
+		f.clusters(w, r, p, body)
+	case p[0] == "projects" && len(p) == 3 && p[2] == "set-default":
+		for _, o := range f.store["projects"] {
+			o["is_default"] = false
+		}
+		f.store["projects"][p[1]]["is_default"] = true
+		reply(w, 200, f.store["projects"][p[1]])
+	case p[0] == "mrds" && len(p) >= 3:
+		f.mrdsExtra(w, r, p, body)
+	case p[0] == "mrds" && len(p) == 2 && r.Method == "GET" && f.store["mrds"][p[1]]["status"] == "creating":
+		f.store["mrds"][p[1]]["status"] = "available"
+		reply(w, 200, f.store["mrds"][p[1]])
+	case p[0] == "ms3" && len(p) == 3 && p[1] == "account":
+		reply(w, 200, map[string]any{"endpoint": "https://s3.example.com", "region": "bd", "access_key": "AK1", "secret_key": "SK1"})
+	case p[0] == "ms3" && len(p) == 4 && p[3] == "rotate":
+		reply(w, 200, map[string]any{"endpoint": "https://s3.example.com", "region": "bd", "access_key": "AK2", "secret_key": "SK2"})
+	case p[0] == "ms3" && len(p) == 3 && p[2] == "access":
+		f.store["ms3"][p[1]]["public_access"] = body["public_access"]
+		reply(w, 200, map[string]any{"message": "ok"})
+	case p[0] == "registries" && len(p) == 3:
+		f.log = append(f.log, "QUERY "+r.URL.RawQuery)
+		reply(w, 200, []any{map[string]any{"name": "web", "artifact_count": 2, "digest": "sha256:abc", "tags": []any{"v1"}}})
 	case p[0] == "reserved-ips":
 		f.reservedIPs(w, r, p, body)
+	case p[0] == "backups" && len(p) == 3 && p[2] == "restore":
+		b := f.store["backups"][p[1]]
+		f.store["mc2"][b["resource_id"].(string)]["status"] = "restoring"
+		f.polls[b["resource_id"].(string)] = 0
+		reply(w, 200, map[string]any{"message": "Restore started", "status": "restoring"})
+	case p[0] == "mpvc" && len(p) == 3:
+		v := f.store["mpvc"][p[1]]
+		if p[2] == "attach" {
+			v["status"], v["mc2_instance_id"] = "bound", body["resource_id"]
+		} else {
+			v["status"], v["mc2_instance_id"] = "available", nil
+		}
+		reply(w, 200, map[string]any{"message": "started"})
 	case p[0] == "container-hosts":
 		f.containerHosts(w, r, p, body)
 	default:
@@ -210,6 +246,25 @@ func (f *fakeAPI) crud(w http.ResponseWriter, r *http.Request, kind string, rest
 				obj["fingerprint"] = "SHA256:" + strings.Fields(body["public_key"].(string))[1][:6]
 			case "firewalls":
 				obj["status"], obj["server_count"] = "active", 0
+			case "mpvc":
+				obj["status"] = "available"
+				if obj["mc2_instance_id"] != nil {
+					obj["status"] = "bound"
+				}
+			case "mrds":
+				obj["status"], obj["engine"], obj["version"], obj["plan"], obj["region"] = "creating", "mysql", "8.4", "single", "dhaka-1"
+			case "ms3":
+				obj["status"], obj["region"], obj["public_access"] = "active", "dhaka-1", body["public_access"] == true
+			case "registries":
+				obj["status"], obj["region"], obj["endpoint"] = "active", "dhaka-1", "registry.example.com/"+body["name"].(string)
+			case "vpcs":
+				obj["status"], obj["member_count"], obj["firewall_allow"] = "active", 0, true
+				if obj["region"] == nil {
+					obj["region"] = "dhaka-1"
+				}
+				if obj["ip_range"] == nil {
+					obj["ip_range"] = "10.10.0.0/20"
+				}
 			case "load-balancers":
 				obj["status"], obj["ip_address"], obj["region"] = "creating", "203.0.113.50", "dhaka-1"
 				if obj["target_ids"] == nil {
@@ -288,6 +343,28 @@ func (f *fakeAPI) servers(w http.ResponseWriter, r *http.Request, p []string, bo
 		case "power-on", "reboot":
 			s["status"] = "running"
 			reply(w, 200, map[string]any{"message": "OK", "status": "starting"})
+		case "vpc":
+			if old, _ := s["vpc_id"].(string); old != "" {
+				f.store["vpcs"][old]["member_count"] = f.store["vpcs"][old]["member_count"].(int) - 1
+			}
+			s["vpc_id"] = body["vpc_id"]
+			if id, _ := body["vpc_id"].(string); id != "" {
+				f.store["vpcs"][id]["member_count"] = f.store["vpcs"][id]["member_count"].(int) + 1
+			}
+			reply(w, 202, map[string]any{"to": body["vpc_id"], "error": nil, "reboot_needed": false, "pending": true})
+		case "rebuild":
+			s["status"], s["image"] = "rebuilding", body["image"]
+			f.polls[p[1]] = 0
+			reply(w, 200, map[string]any{"message": "Rebuild started", "status": "rebuilding"})
+		case "snapshot":
+			reply(w, 200, f.put("backups", map[string]any{"name": body["name"], "type": "mc2", "kind": "manual",
+				"resource_id": p[1], "resource_name": s["name"], "status": "completed", "restorable": true, "size_bytes": 2 << 30}))
+		case "backup-policy":
+			s["backup_policy"] = body
+			reply(w, 200, map[string]any{"daily": body["daily"], "keep_days": 7, "hour_utc": 20, "max_keep_days": 30})
+		case "login-method":
+			s["login_method"] = body["login_method"]
+			reply(w, 200, map[string]any{"message": "ok"})
 		case "resize":
 			s["status"], s["size"] = "resizing", body["size"]
 			f.polls[p[1]] = 0
@@ -300,7 +377,7 @@ func (f *fakeAPI) servers(w http.ResponseWriter, r *http.Request, p []string, bo
 		f.polls[p[1]]++
 		if f.polls[p[1]] >= 2 {
 			switch s["status"] {
-			case "creating", "resizing":
+			case "creating", "resizing", "rebuilding", "restoring":
 				s["status"], s["ip_address"], s["progress"] = "running", "203.0.113.20", nil
 			case "deleting":
 				delete(f.store["mc2"], p[1])
@@ -397,5 +474,127 @@ func (f *fakeAPI) dns(w http.ResponseWriter, r *http.Request, p []string, body m
 		reply(w, 200, view(nil))
 	default:
 		reply(w, 200, rec)
+	}
+}
+
+// clusters: create and pool changes finish on the next GET of the cluster.
+func (f *fakeAPI) clusters(w http.ResponseWriter, r *http.Request, p []string, body map[string]any) {
+	pools := func(cid string) []map[string]any {
+		out := []map[string]any{}
+		for _, np := range f.list("nodepools") {
+			if np["cluster_id"] == cid {
+				out = append(out, np)
+			}
+		}
+		return out
+	}
+	if len(p) == 1 {
+		if r.Method == "POST" {
+			cl := f.put("clusters", map[string]any{"name": body["name"], "status": "pending", "region": "dhaka-1",
+				"kubernetes_version": "1.36.5", "project_id": "p1", "tags": []any{}, "vpc_id": body["vpc_id"]})
+			count := 2
+			if c, ok := body["node_count"].(float64); ok {
+				count = int(c)
+			}
+			f.put("nodepools", map[string]any{"cluster_id": cl["id"], "name": "default", "size_slug": body["node_size"], "count": count, "status": "ready"})
+			reply(w, 201, cl)
+			return
+		}
+		out := []map[string]any{}
+		for _, cl := range f.list("clusters") {
+			short := []map[string]any{}
+			for _, np := range pools(cl["id"].(string)) {
+				short = append(short, map[string]any{"id": np["id"], "name": np["name"], "count": np["count"], "status": np["status"]})
+			}
+			view := map[string]any{"node_pools": short}
+			for k, v := range cl {
+				view[k] = v
+			}
+			out = append(out, view)
+		}
+		reply(w, 200, out)
+		return
+	}
+	cl, ok := f.store["clusters"][p[1]]
+	if !ok {
+		notFound(w)
+		return
+	}
+	switch {
+	case len(p) == 2 && r.Method == "GET":
+		switch cl["status"] {
+		case "pending", "updating":
+			cl["status"], cl["api_endpoint"] = "active", "https://k8s.example.com:6443"
+		case "deleting":
+			delete(f.store["clusters"], p[1])
+			notFound(w)
+			return
+		}
+		reply(w, 200, cl)
+	case len(p) == 2 && r.Method == "DELETE":
+		cl["status"] = "deleting"
+		reply(w, 200, map[string]any{"message": "deleting"})
+	case len(p) == 3 && p[2] == "settings":
+		for k, v := range body {
+			cl[k] = v
+		}
+		reply(w, 200, cl)
+	case len(p) == 3 && p[2] == "kubeconfig":
+		w.Write([]byte("apiVersion: v1\nkind: Config\n"))
+	case len(p) == 3 && p[2] == "nodepools" && r.Method == "GET":
+		reply(w, 200, pools(p[1]))
+	case len(p) == 3 && p[2] == "nodepools":
+		np := map[string]any{"cluster_id": p[1], "status": "provisioning", "size_slug": body["node_size"]}
+		for k, v := range body {
+			np[k] = v
+		}
+		cl["status"] = "updating"
+		reply(w, 201, f.put("nodepools", np))
+	case len(p) == 4 && r.Method == "PATCH":
+		np := f.store["nodepools"][p[3]]
+		for k, v := range body {
+			np[k] = v
+		}
+		if a, ok := body["autoscaling"].(map[string]any); ok {
+			np["auto_scaling"], np["min_count"], np["max_count"] = a["enabled"], a["min"], a["max"]
+		}
+		cl["status"] = "updating"
+		reply(w, 200, np)
+	case len(p) == 4 && r.Method == "DELETE":
+		delete(f.store["nodepools"], p[3])
+		w.WriteHeader(204)
+	}
+}
+
+func (f *fakeAPI) mrdsExtra(w http.ResponseWriter, r *http.Request, p []string, body map[string]any) {
+	d := f.store["mrds"][p[1]]
+	switch p[2] {
+	case "settings":
+		for k, v := range body {
+			d[k] = v
+		}
+		reply(w, 200, d)
+	case "credentials":
+		reply(w, 200, map[string]any{"host": "10.0.0.9", "port": 3306, "username": "app", "password": "pw", "uri": "mysql://app:pw@10.0.0.9:3306/app"})
+	case "users":
+		if r.Method == "GET" {
+			reply(w, 200, map[string]any{"users": f.list("dbusers")})
+			return
+		}
+		if len(p) == 4 {
+			delete(f.store["dbusers"], p[3])
+			reply(w, 200, map[string]any{"message": "deleted"})
+			return
+		}
+		f.put("dbusers", map[string]any{"id": body["username"], "username": body["username"], "host": "%", "access": body["access"]})
+		reply(w, 200, map[string]any{"username": body["username"], "password": "generated"})
+	case "backups":
+		if r.Method == "GET" {
+			reply(w, 200, map[string]any{"backups": []any{map[string]any{"id": "bk1", "name": "nightly", "kind": "daily", "status": "completed", "size_bytes": 1 << 30}}})
+			return
+		}
+		reply(w, 202, map[string]any{"id": "bk2", "name": body["name"], "status": "creating"})
+	default: // /mrds/backups/{id}/restore
+		reply(w, 201, f.put("mrds", map[string]any{"name": body["name"], "status": "available", "trusted_sources": body["trusted_sources"]}))
 	}
 }
