@@ -45,6 +45,8 @@ The key's role limits what cxctl can do: a `viewer` key can only read. Servers a
 | `cxctl dns zone list \| get \| create \| delete \| export \| import` | hosted DNS zones (BIND files for export and import) |
 | `cxctl dns record list \| create \| update \| delete` | records in a zone |
 | `cxctl reserved-ip list \| get \| create \| assign \| unassign \| delete` | reserved IPs: public IPv4 addresses the team keeps and points at a server, a load balancer (`--load-balancer`) or a Kubernetes LoadBalancer Service (`--cks-load-balancer`); `assign` also moves one |
+| `cxctl vpc list \| get \| create \| update \| delete` | VPCs: free private networks for servers in one region; `get` lists members and their private addresses |
+| `cxctl server vpc SERVER VPC` (or `--leave`), `cxctl server create --vpc VPC` | put a server in a VPC, move it, or take it out; `--reboot` takes the new address now |
 | `cxctl containers list \| get \| create \| delete \| retry \| credentials \| status` | container hosts (Managed Container Service): servers with Docker, Compose, Traefik and Portainer; `create --wait` waits until ready |
 | `cxctl containers deploy HOST -f docker-compose.yml [--env-file .env] [--wait]` | deploy a compose file; `--wait` follows the output and fails when the deployment fails |
 | `cxctl containers deployments \| redeploy` | the deployment history; `redeploy HOST 3` rolls back to deployment #3 |
