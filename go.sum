@@ -1,5 +1,5 @@
-github.com/cloudxino/cloudxino-go v0.1.8-0.20261202053507-7d2f5406e7f5 h1:lyZUP4pZZRkx9lorKiWPkcj9zYDSXtvZ1+P4KcIdY84=
-github.com/cloudxino/cloudxino-go v0.1.8-0.20261202053507-7d2f5406e7f5/go.mod h1:2/nYyEOfPuDEyEgMMuqpYhKlY6Lzb5aIGaE2TvjuFR0=
+github.com/cloudxino/cloudxino-go v0.1.8 h1:AFWlt5wN9GWcaByOgT/dwVBR4fwM/IIyJw62ooR3LXY=
+github.com/cloudxino/cloudxino-go v0.1.8/go.mod h1:2/nYyEOfPuDEyEgMMuqpYhKlY6Lzb5aIGaE2TvjuFR0=
 github.com/cpuguy83/go-md2man/v2 v2.0.4/go.mod h1:tgQtvFlXSQOSOSIRvRPT7W67SCa46tRHOmNcaadrF8o=
 github.com/inconshreveable/mousetrap v1.1.0 h1:wN+x4NVGpMsO7ErUn/mUI3vEoE6Jt13X2s0bqwp9tc8=
 github.com/inconshreveable/mousetrap v1.1.0/go.mod h1:vpF70FUmC8bwa3OWnCshd2FqLfsEA9PFc4w1p2J65bw=
